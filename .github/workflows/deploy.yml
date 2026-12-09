@@ -1,0 +1,48 @@
+name: Test & Deploy
+
+# Setiap push ke develop (branch yang dipakai VM): uji dulu, lalu deploy ke VM.
+# Bisa juga dijalankan manual dari tab Actions (workflow_dispatch).
+on:
+  push:
+    branches: [develop]
+  workflow_dispatch:
+
+# Jangan biarkan dua deploy berjalan bersamaan di VM.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Unit test API
+        run: npm test -w apps/api
+      - name: Unit test web
+        run: npm test -w apps/web
+      - name: Build dashboard
+        run: npm run build -w apps/web
+
+  deploy:
+    needs: test
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Deploy ke VM lewat SSH
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.VM_HOST }}
+          username: ${{ secrets.VM_USER }}
+          key: ${{ secrets.VM_SSH_KEY }}
+          port: ${{ secrets.VM_PORT || 22 }}
+          command_timeout: 30m
+          script: |
+            set -e
+            DEPLOY="${{ secrets.VM_APP_DIR }}/deploy/deploy.sh"
+            if [ "$(id -u)" -eq 0 ]; then /usr/bin/bash "$DEPLOY"; else sudo -n /usr/bin/bash "$DEPLOY"; fi
