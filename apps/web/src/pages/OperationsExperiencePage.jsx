@@ -30,7 +30,7 @@ const ALL_KIND_IDS = RECAP_KINDS.map(kind => kind.id);
  * Tab & filter rekap disimpan di URL agar bisa dibagikan.
  */
 export default function OperationsExperiencePage() {
-  const { farm, kumbung, kumbungs, isOwner, loading: contextLoading, refreshKumbungs, refreshProfile, setKumbungId } = useFarmContext();
+  const { farm, kumbung, kumbungs, isOwner, readOnly, loading: contextLoading, refreshKumbungs, refreshProfile, setKumbungId } = useFarmContext();
   const { subscribe } = useIot();
   const uid = auth.currentUser?.uid;
   const [searchParams, setSearchParams] = useSearchParams();
@@ -42,8 +42,16 @@ export default function OperationsExperiencePage() {
   const [batchHarvestKg, setBatchHarvestKg] = useState(null);
 
   // Dialog: { type: 'harvest'|'care'|'problem'|'batch'|'advance'|'close'|'void', ... }
-  const [dialog, setDialog] = useState(null);
-  const closeDialog = () => setDialog(null);
+  const [dialog, setDialogState] = useState(null);
+  // Mode admin (hanya lihat): semua dialog pencatatan/perubahan ditolak dengan pesan.
+  const setDialog = next => {
+    if (readOnly && next) {
+      toast.info('Mode admin hanya dapat melihat data farm klien, tidak dapat mencatat atau mengubah.');
+      return;
+    }
+    setDialogState(next);
+  };
+  const closeDialog = () => setDialogState(null);
 
   const refresh = useCallback(() => setRefreshKey(key => key + 1), []);
 
@@ -125,7 +133,7 @@ export default function OperationsExperiencePage() {
   return (
     <>
       <Helmet><title>Operasional Kumbung - Dashboard Tandurai</title></Helmet>
-      <div className={`mx-auto max-w-5xl space-y-4 ${kumbung ? QUICK_BAR_SPACE : 'pb-8'}`}>
+      <div className={`mx-auto max-w-5xl space-y-4 ${kumbung && !readOnly ? QUICK_BAR_SPACE : 'pb-8'}`}>
         <div>
           <h1 className="text-2xl font-black sm:text-3xl">Operasional Kumbung</h1>
           <p className="text-sm text-muted-foreground">{kumbung ? `${kumbung.name} · catat kegiatan dan panen setiap hari.` : 'Pilih atau buat kumbung untuk mulai mencatat.'}</p>
@@ -190,7 +198,7 @@ export default function OperationsExperiencePage() {
           </Tabs>
         )}
 
-        {kumbung && <QuickActions onAction={onQuickAction} desktop={tab === 'today'} />}
+        {kumbung && !readOnly && <QuickActions onAction={onQuickAction} desktop={tab === 'today'} />}
       </div>
 
       <ActivityDialog open={dialog?.type === 'care' || dialog?.type === 'problem'} mode={dialog?.type === 'problem' ? 'problem' : 'care'}

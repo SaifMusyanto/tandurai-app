@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { auth } from '../firebase';
-import { api } from '@/lib/api';
+import { api, setReadOnlyMode } from '@/lib/api';
 import { readStoredSelection, resolveSelection, writeStoredSelection } from '@/lib/farmContext';
 import { useIot } from '@/contexts/IotContext';
 import { DEFAULT_RANGES, rangesFromOptimal } from '@/lib/parameters';
@@ -27,6 +28,8 @@ export const ALL_SENSORS = 'all';
 export function FarmProvider({ children }) {
   const uid = auth.currentUser?.uid;
   const { gateways, subscribe } = useIot();
+  // Rute /admin/* selalu tampil sebagai konsol admin; mode farm klien hanya diakhiri tombol "Kembali ke Konsol Admin".
+  const onAdminPath = useLocation().pathname.startsWith('/admin');
   const [profile, setProfile] = useState(null);
   const [farms, setFarms] = useState([]);
   const [farmsLoading, setFarmsLoading] = useState(true);
@@ -56,7 +59,11 @@ export function FarmProvider({ children }) {
     loadMe();
   }, [uid, loadMe]);
 
-  const farmId = resolveSelection({ farms, stored }).farmId;
+  // Farm yang punya sensor terpasang di kumbung (dipakai sebagai pilihan bawaan).
+  const farmsWithSensors = useMemo(() => [...new Set(gateways
+    .filter(gateway => gateway.sensors.some(sensor => sensor.kumbungId))
+    .map(gateway => gateway.farmId))], [gateways]);
+  const farmId = resolveSelection({ farms, stored, farmsWithSensors }).farmId;
 
   const loadKumbungs = useCallback(async id => {
     try {
@@ -106,11 +113,11 @@ export function FarmProvider({ children }) {
     .sort((a, b) => a.id.localeCompare(b.id)), [gateways, farmId]);
   // Tanpa pilihan sensor (atau "all") → semua sensor kumbung dirata-rata.
   const selection = useMemo(() => {
-    const resolved = resolveSelection({ farms, kumbungs, sensors, stored });
+    const resolved = resolveSelection({ farms, kumbungs, sensors, stored, farmsWithSensors });
     const chosen = stored.sensorId && stored.sensorId !== ALL_SENSORS
       && sensors.some(item => item.id === stored.sensorId && item.kumbungId === resolved.kumbungId);
     return resolved.legacy || chosen ? resolved : { ...resolved, sensorId: null, allSensors: true };
-  }, [farms, kumbungs, sensors, stored]);
+  }, [farms, kumbungs, sensors, stored, farmsWithSensors]);
 
   const update = useCallback(changes => {
     setStored(current => {
@@ -175,12 +182,17 @@ export function FarmProvider({ children }) {
       refreshFarmSettings: () => (farmId ? loadFarmSettings(farmId) : Promise.resolve()),
       /** Admin Tandurai (ADMIN_EMAILS / platformAdmin). */
       isAdmin: Boolean(profile?.deviceAdmin),
+      /** Admin melihat farm klien yang bukan farm-nya: hanya lihat, semua kontrol ubah dinonaktifkan. */
+      readOnly: farm?.role === 'admin',
       /** Admin sedang di konsol admin (bukan melihat farm klien). */
-      adminConsole: Boolean(profile?.deviceAdmin) && !adminFarmView,
+      adminConsole: Boolean(profile?.deviceAdmin) && (!adminFarmView || onAdminPath),
       enterFarmAsAdmin,
       exitFarmView,
     };
-  }, [farms, farmsLoading, error, profile, kumbungs, sensors, selection, catalogReady, update, createFarm, loadMe, loadKumbungs, farmId, farmSettings, loadFarmSettings, adminFarmView, enterFarmAsAdmin, exitFarmView]);
+  }, [farms, farmsLoading, error, profile, kumbungs, sensors, selection, catalogReady, update, createFarm, loadMe, loadKumbungs, farmId, farmSettings, loadFarmSettings, adminFarmView, onAdminPath, enterFarmAsAdmin, exitFarmView]);
+
+  // Jaring pengaman: request ubah data ditolak di klien selama admin melihat farm klien (backend juga menolak).
+  useEffect(() => { setReadOnlyMode(value.readOnly && !value.adminConsole); }, [value.readOnly, value.adminConsole]);
 
   return <FarmContext.Provider value={value}>{children}</FarmContext.Provider>;
 }

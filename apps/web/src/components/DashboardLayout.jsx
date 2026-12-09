@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React from 'react';
 import { Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Loader2, ShieldCheck } from 'lucide-react';
 import Sidebar from './Sidebar.jsx';
@@ -33,8 +33,8 @@ function AdminFarmBanner() {
     <div className="mb-4 flex flex-col gap-2 rounded-xl border border-violet-500/40 bg-violet-500/10 px-4 py-3 text-sm sm:flex-row sm:items-center">
       <ShieldCheck className="shrink-0 text-violet-600" size={18} />
       <p className="flex-1">
-        <span className="font-semibold">Mode admin</span> · Anda melihat farm <span className="font-semibold">{farm?.name || '—'}</span> sebagai admin Tandurai.
-        Perubahan tercatat atas nama Anda di audit farm.
+        <span className="font-semibold">Mode admin · hanya lihat</span> · Anda melihat farm <span className="font-semibold">{farm?.name || '—'}</span> seperti owner farm.
+        Data, jadwal, dan aturan dapat dilihat, tetapi tidak dapat diubah dan aktuator tidak dapat dinyalakan.
       </p>
       <Button size="sm" variant="outline" className="h-9 shrink-0" onClick={() => { exitFarmView(); navigate('/admin'); }}>
         Kembali ke Konsol Admin
@@ -49,19 +49,15 @@ function AdminFarmBanner() {
  */
 function LayoutBody() {
   const { pathname } = useLocation();
-  const { profile, error, isAdmin, adminConsole, exitFarmView } = useFarmContext();
+  const { profile, error, isAdmin, adminConsole } = useFarmContext();
   const onAdminPath = pathname.startsWith('/admin');
-
-  // Membuka rute /admin dari mode farm klien = kembali ke konsol.
-  useEffect(() => {
-    if (isAdmin && onAdminPath && !adminConsole) exitFarmView();
-  }, [isAdmin, onAdminPath, adminConsole, exitFarmView]);
 
   if (!profile && !error) {
     return <div className="flex min-h-[50vh] items-center justify-center gap-2 text-muted-foreground"><Loader2 className="animate-spin" />Memuat akun…</div>;
   }
   if (adminConsole && !onAdminPath) return <Navigate to="/admin" replace />;
   if (profile && !isAdmin && onAdminPath) return <Navigate to="/" replace />;
+  if (isAdmin && !adminConsole && pathname === '/settings') return <Navigate to="/" replace />;
 
   const level = onAdminPath ? null : CONTEXT_LEVELS[pathname] || null;
   return (

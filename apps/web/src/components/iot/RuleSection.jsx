@@ -14,6 +14,7 @@ import {
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import DurationInput, { durationSeconds, splitDuration } from '@/components/iot/DurationInput';
 import { useIot } from '@/contexts/IotContext';
+import { useFarmContext } from '@/contexts/FarmContext';
 import { METRIC_LABEL, METRIC_UNIT, MODE_LABEL, describeRule, formatDuration, nextMode } from '@/lib/iot';
 import { PARAMETER_KEYS } from '@/lib/parameters';
 import DataTable from '@/components/DataTable';
@@ -201,6 +202,7 @@ function RuleDialog({ open, items, editing, onClose }) {
 /** Bagian 3 — aturan otomatis: tambah, ubah, aktif/nonaktif, hapus. */
 export default function RuleSection({ items }) {
   const { saveConfig } = useIot();
+  const { readOnly } = useFarmContext();
   const [dialog, setDialog] = useState({ open: false, editing: null });
   const [busy, setBusy] = useState('');
 
@@ -227,7 +229,7 @@ export default function RuleSection({ items }) {
             <CardTitle className="text-lg flex items-center gap-2"><Gauge size={20} className="text-primary" />Otomatis</CardTitle>
             <CardDescription className="flex items-center gap-1"><Cpu size={12} />Aturan dijalankan gateway dari memorinya sendiri, jadi aktuator merespons tanpa jeda internet.</CardDescription>
           </div>
-          <Button size="sm" onClick={() => setDialog({ open: true, editing: null })} disabled={!usable.length}><Plus size={14} className="mr-1" />Tambah aturan</Button>
+          {!readOnly && <Button size="sm" onClick={() => setDialog({ open: true, editing: null })} disabled={!usable.length}><Plus size={14} className="mr-1" />Tambah aturan</Button>}
         </div>
       </CardHeader>
       <CardContent>
@@ -239,7 +241,7 @@ export default function RuleSection({ items }) {
           columns={[
             {
               key: 'enabled', header: 'Aktif', cell: ({ rule, actuator }) => (
-                <Switch checked={rule.enabled} disabled={Boolean(busy)} aria-label="Aktifkan aturan"
+                <Switch checked={rule.enabled} disabled={readOnly || Boolean(busy)} aria-label="Aktifkan aturan"
                   onCheckedChange={enabled => update(`${actuator.id}-${rule.id}`, actuator, actuator.rules.map(item => (item.id === rule.id ? { ...item, enabled } : item)),
                     enabled ? 'Aturan diaktifkan.' : 'Aturan dinonaktifkan.', enabled ? 'auto' : null)} />
               ),
@@ -264,6 +266,7 @@ export default function RuleSection({ items }) {
             },
             {
               key: 'actions', header: <span className="sr-only">Aksi</span>, className: 'text-right whitespace-nowrap', cell: ({ rule, actuator }) => {
+                if (readOnly) return null;
                 const key = `${actuator.id}-${rule.id}`;
                 return (
                   <>

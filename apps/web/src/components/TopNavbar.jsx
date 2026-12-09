@@ -26,7 +26,7 @@ export default function TopNavbar() {
 
   // Auth & profil user (backend)
   const [user, setUser] = useState(auth.currentUser);
-  const { profile, adminConsole } = useFarmContext();
+  const { profile, adminConsole, isAdmin } = useFarmContext();
   const username = profile?.username || user?.email?.split('@')[0] || '';
 
   useEffect(() => onAuthStateChanged(auth, setUser), []);
@@ -112,7 +112,8 @@ export default function TopNavbar() {
           </Button>
 
           {/* Pilih farm (berlaku untuk semua halaman) */}
-          {!adminConsole && <FarmSwitcher />}
+          {/* Admin memilih farm klien lewat Konsol Admin → Farm & Klien → Buka */}
+          {!adminConsole && !isAdmin && <FarmSwitcher />}
 
           {/* Notifikasi */}
           <DropdownMenu>

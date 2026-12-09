@@ -239,7 +239,7 @@ try {
   await carolStream.waitEvent(e => e.event === 'changed' && e.data.entity === 'member' && e.data.action === 'remove', 'SSE pencabutan');
   assert.equal((await api('GET', `/farms/${F}/kumbungs`, { user: 'carol' })).status, 404);
   assert.equal((await api('POST', `/kumbungs/${K}/harvests`, { user: 'carol', body: { batchId: B, harvestedAt: Date.now(), weightKg: 1, grade: 'A', gradeAPct: 1 } })).status, 404);
-  assert.equal((await api('GET', `/farms/${F}`, { user: 'admin-ops' })).body.role, 'owner', 'platformAdmin');
+  assert.equal((await api('GET', `/farms/${F}`, { user: 'admin-ops' })).body.role, 'admin', 'platformAdmin (bukan anggota) = admin hanya-baca');
   const audit = (await api('GET', `/farms/${F}/audit`)).body.map(entry => entry.action);
   for (const action of ['farm_create', 'farm_update', 'operator_add', 'kumbung_create', 'kumbung_update', 'operator_remove']) assert.ok(audit.includes(action), `audit ${action}`);
   step('akses: operator yang dicabut langsung kehilangan akses (+ SSE), platformAdmin, audit farm lengkap');
@@ -286,7 +286,20 @@ try {
   await adminStream.waitEvent(event => event.event === 'changed' && event.data.entity === 'activity' && event.data.farmId === F, 'event farm klien ke admin');
   adminStream.close();
   assert.equal((await api('GET', `/farms/${F}/recap`, { user: 'admin-ops' })).status, 200, 'admin membuka data farm klien');
-  step('konsol admin: ringkasan sistem, pengguna & perannya, farm + detail, hanya admin, event realtime semua farm, akses farm klien');
+  assert.equal((await api('GET', `/kumbungs/${K}/telemetry`, { user: 'admin-ops' })).status, 200, 'admin membaca telemetry farm klien');
+  // Admin hanya-baca di farm klien: aksi operator maupun owner ditolak 403.
+  for (const [method, path, body] of [
+    ['POST', `/kumbungs/${K}/activities`, { type: 'care', items: ['cleaning'] }],
+    ['PATCH', `/farms/${F}`, { name: 'Diubah admin' }],
+    ['POST', `/farms/${F}/kumbungs`, { name: 'Kumbung Admin', capacityBaglog: 10, status: 'active' }],
+    ['PUT', `/farms/${F}/alert-settings`, {}],
+  ]) {
+    const res = await api(method, path, { user: 'admin-ops', body });
+    assert.equal(res.status, 403, `${method} ${path} oleh admin`);
+    assert.equal(res.body.error, 'admin_read_only');
+  }
+  assert.equal((await api('GET', '/farms', { user: 'admin-ops' })).body.find(item => item.id === F).role, 'admin');
+  step('konsol admin: ringkasan sistem, pengguna & perannya, farm + detail, hanya admin, event realtime semua farm, akses farm klien hanya-baca');
 
   console.log('\nSemua skenario domain lulus.');
 } catch (error) {

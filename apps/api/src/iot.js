@@ -659,6 +659,9 @@ export function createIotService(ctx) {
 
   async function updateActuatorConfig(user, actuatorId, input) {
     const result = await withTransaction(pool, async db => {
+      // Kunci baris gateway lebih dulu (urutan sama dengan ACK config: gateway → aktuator) agar
+      // simpan config yang bersamaan dengan ACK gateway tidak deadlock.
+      await db.query('SELECT 1 FROM gateways WHERE id = (SELECT gateway_id FROM actuators WHERE id = $1) FOR UPDATE', [actuatorId]);
       const actuator = await memberActuator(db, user, actuatorId, true);
       const { rows: sensorRows } = await db.query('SELECT id, local_id, metrics FROM sensors WHERE gateway_id = $1', [actuator.gateway_id]);
       const sensors = sensorRows.map(row => ({ id: row.id, localId: row.local_id, metrics: row.metrics }));

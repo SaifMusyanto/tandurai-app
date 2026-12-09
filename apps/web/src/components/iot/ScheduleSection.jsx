@@ -14,6 +14,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import DurationInput, { durationSeconds, splitDuration } from '@/components/iot/DurationInput';
 import DataTable from '@/components/DataTable';
 import { useIot } from '@/contexts/IotContext';
+import { useFarmContext } from '@/contexts/FarmContext';
 import { DAY_SHORT, MODE_LABEL, daysLabel, describeSchedule, nextMode } from '@/lib/iot';
 
 const ALL_DAYS = [1, 2, 3, 4, 5, 6, 7];
@@ -178,6 +179,7 @@ function ScheduleDialog({ open, items, editing, onClose }) {
 /** Bagian 2 — daftar jadwal semua aktuator kumbung; tambah, ubah, aktif/nonaktif, hapus. */
 export default function ScheduleSection({ items }) {
   const saveSchedules = useSaveSchedules();
+  const { readOnly } = useFarmContext();
   const [dialog, setDialog] = useState({ open: false, editing: null });
   const [busy, setBusy] = useState('');
 
@@ -204,7 +206,7 @@ export default function ScheduleSection({ items }) {
             <CardTitle className="text-lg flex items-center gap-2"><CalendarClock size={20} className="text-primary" />Jadwal</CardTitle>
             <CardDescription>Nyalakan aktuator pada jam tertentu atau berulang. Satu aktuator boleh punya beberapa jadwal.</CardDescription>
           </div>
-          <Button size="sm" onClick={() => setDialog({ open: true, editing: null })} disabled={!items.length}><Plus size={14} className="mr-1" />Tambah jadwal</Button>
+          {!readOnly && <Button size="sm" onClick={() => setDialog({ open: true, editing: null })} disabled={!items.length}><Plus size={14} className="mr-1" />Tambah jadwal</Button>}
         </div>
       </CardHeader>
       <CardContent>
@@ -215,7 +217,7 @@ export default function ScheduleSection({ items }) {
           columns={[
             {
               key: 'enabled', header: 'Aktif', cell: ({ schedule, actuator }) => (
-                <Switch checked={schedule.enabled} disabled={Boolean(busy)} aria-label={`Aktifkan jadwal ${describeSchedule(schedule)}`}
+                <Switch checked={schedule.enabled} disabled={readOnly || Boolean(busy)} aria-label={`Aktifkan jadwal ${describeSchedule(schedule)}`}
                   onCheckedChange={enabled => update(`${actuator.id}-${schedule.id}`, actuator, actuator.schedules.map(item => (item.id === schedule.id ? { ...item, enabled } : item)),
                     enabled ? 'Jadwal diaktifkan.' : 'Jadwal dinonaktifkan.', enabled)} />
               ),
@@ -235,6 +237,7 @@ export default function ScheduleSection({ items }) {
             },
             {
               key: 'actions', header: <span className="sr-only">Aksi</span>, className: 'text-right whitespace-nowrap', cell: ({ schedule, actuator }) => {
+                if (readOnly) return null;
                 const key = `${actuator.id}-${schedule.id}`;
                 return (
                   <>

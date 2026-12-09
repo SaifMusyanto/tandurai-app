@@ -167,11 +167,11 @@ const KPICard = ({ title, value, unit, trend, status, optimalRange, icon: Icon, 
         </CardHeader>
         <CardContent>
           <div className="flex items-baseline gap-2 mb-2">
-            <span className="text-3xl font-bold">{value}</span>
+            <span className="text-3xl font-bold">{value ?? '—'}</span>
             <span className="text-muted-foreground">{unit}</span>
           </div>
           <div className="flex items-center justify-between">
-            <Badge variant="outline" className={statusColors[status] || statusColors.optimal}>{status}</Badge>
+            <Badge variant="outline" className={statusColors[status] || 'text-muted-foreground'}>{status === 'no-data' ? 'belum ada data' : status}</Badge>
             <div className="flex items-center gap-1 text-sm text-muted-foreground">
               <TrendIcon size={16} />
               <span>{optimalRange}</span>
@@ -192,7 +192,7 @@ const AIInsightsPanel = ({ kpiData, currentWeather, ranges, thresholds }) => {
   const [refreshKey, setRefreshKey] = useState(0);
 
   useEffect(() => {
-    if (kpiData.temperature.value === 0) return;
+    if (kpiData.temperature.value == null) return;
     setInsights(generateInsights(kpiData, currentWeather, ranges, thresholds));
     setLastUpdated(new Date());
   }, [
@@ -402,17 +402,20 @@ const ChatbotPopup = ({ kpiData, currentWeather, locationName, ranges }) => {
   );
 };
 
+const EMPTY_KPI = {
+  temperature: { value: null, trend: 'stable', status: 'no-data' },
+  humidity:    { value: null, trend: 'stable', status: 'no-data' },
+  co2:         { value: null, trend: 'stable', status: 'no-data' },
+};
+
 // ─────────────────────────────────────────────────────────────
 // MAIN PAGE
 // ─────────────────────────────────────────────────────────────
 export default function HomePage() {
   const [username, setUsername] = useState('');
 
-  const [kpiData, setKpiData] = useState({
-    temperature: { value: 0,    trend: 'stable', status: 'optimal' },
-    humidity:    { value: 0,    trend: 'stable', status: 'optimal' },
-    co2:         { value: 0,    trend: 'stable', status: 'optimal' },
-  });
+  // value null = belum ada pembacaan untuk kumbung/sensor terpilih (ditampilkan "—", bukan 0).
+  const [kpiData, setKpiData] = useState(EMPTY_KPI);
 
   const [systemStatus, setSystemStatus] = useState({
     sensorsOnline: 12, devicesOnline: 8, automationStatus: 'active', networkStatus: 'connected', backendStatus: 'connecting',
@@ -440,12 +443,16 @@ export default function HomePage() {
   useEffect(() => {
     const { values } = telemetry;
     if (!telemetry.timestamp) {
+      // Kumbung/sensor terpilih belum punya pembacaan: kosongkan KPI agar nilai kumbung lain tidak terbawa.
+      setKpiData(EMPTY_KPI);
       setSystemStatus(prev => ({ ...prev, networkStatus: 'disconnected', sensorsOnline: 0 }));
       return;
     }
     setKpiData(prev => Object.fromEntries(Object.keys(PARAMETERS).map(key => {
-      const value = values[key] ?? prev[key].value;
-      const trend = value > prev[key].value ? 'up' : value < prev[key].value ? 'down' : 'stable';
+      const value = values[key] ?? null;
+      const before = prev[key].value;
+      const trend = value == null || before == null ? 'stable' : value > before ? 'up' : value < before ? 'down' : 'stable';
+      if (value == null) return [key, { value: null, trend, status: 'no-data' }];
       return [key, { value, trend, status: parameterStatus(key, value, ranges) === 'warning' ? 'warning' : 'optimal' }];
     })));
     setSystemStatus(prev => ({

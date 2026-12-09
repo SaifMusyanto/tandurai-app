@@ -6,11 +6,15 @@ import { FIREBASE_PATHS } from './firebasePaths.js';
  * Sensor default lama (`VITE_DEFAULT_*`) hanya dipakai sebagai fallback migrasi untuk kumbung
  * default yang belum punya sensor di katalog (`legacy: true`).
  */
-export function resolveSelection({ farms = [], kumbungs = [], sensors = [], stored = {} }) {
-  const farmId = farms.some(farm => farm.id === stored.farmId) ? stored.farmId : farms[0]?.id || null;
+export function resolveSelection({ farms = [], kumbungs = [], sensors = [], stored = {}, farmsWithSensors = [] }) {
+  // Tanpa pilihan tersimpan yang valid, utamakan farm/kumbung yang sudah punya sensor agar pengguna
+  // (mis. operator yang juga punya farm kosong, atau admin yang melihat semua farm) langsung melihat data.
+  const farmId = farms.some(farm => farm.id === stored.farmId)
+    ? stored.farmId
+    : (farms.find(farm => farmsWithSensors.includes(farm.id)) || farms[0])?.id || null;
   const kumbungId = kumbungs.some(kumbung => kumbung.id === stored.kumbungId)
     ? stored.kumbungId
-    : kumbungs[0]?.id || null;
+    : (kumbungs.find(kumbung => sensors.some(sensor => sensor.kumbungId === kumbung.id)) || kumbungs[0])?.id || null;
 
   const inKumbung = sensors.filter(sensor => sensor.kumbungId === kumbungId);
   const usable = inKumbung.filter(sensor => sensor.status !== 'inactive');

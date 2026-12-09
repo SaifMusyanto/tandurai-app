@@ -17,7 +17,16 @@ async function token() {
   return user.getIdToken();
 }
 
+// Mode admin melihat farm klien: hanya-baca. Request selain GET ke data farm ditolak sebelum dikirim.
+const READ_ONLY_MESSAGE = 'Mode admin hanya dapat melihat data farm klien, tidak dapat mengubahnya.';
+let readOnlyMode = false;
+export function setReadOnlyMode(enabled) { readOnlyMode = Boolean(enabled); }
+const writeAllowedInReadOnly = path => /^\/(admin|me|chat)(\/|$|\?)/.test(path);
+
 export async function apiRequest(method, path, body) {
+  if (readOnlyMode && method !== 'GET' && !writeAllowedInReadOnly(path)) {
+    throw new ApiError(403, 'admin_read_only', READ_ONLY_MESSAGE);
+  }
   let response;
   try {
     response = await fetch(`${API_URL}${path}`, {

@@ -77,8 +77,14 @@ export function createDomainService({ pool, hub }) {
   }
 
   async function listFarms(user) {
+    // Admin Tandurai: semua farm; farm tempat admin bukan anggota diberi role `admin` (hanya-baca).
     const { rows } = user.platformAdmin
-      ? await pool.query("SELECT f.*, 'owner' AS role FROM farms f ORDER BY f.name, f.id")
+      ? await pool.query(
+        `SELECT f.*, COALESCE(m.role, 'admin') AS role FROM farms f
+         LEFT JOIN farm_members m ON m.farm_id = f.id AND m.uid = $1 AND m.status = 'active'
+         ORDER BY f.name, f.id`,
+        [user.uid],
+      )
       : await pool.query(
         `SELECT f.*, m.role FROM farms f JOIN farm_members m ON m.farm_id = f.id
          WHERE m.uid = $1 AND m.status = 'active' ORDER BY f.name, f.id`,

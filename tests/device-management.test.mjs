@@ -107,6 +107,18 @@ test('konteks dashboard memakai pilihan tersimpan yang valid dan jatuh ke opsi p
   assert.deepEqual(resolveSelection({}), { farmId: null, kumbungId: null, sensorId: null, legacy: false });
 });
 
+test('tanpa pilihan tersimpan, farm dan kumbung yang punya sensor diutamakan', () => {
+  // Operator yang juga punya farm kosong (F0, urutan pertama) langsung melihat farm yang berdata.
+  const farms = [{ id: 'F0' }, { id: 'F1' }];
+  assert.equal(resolveSelection({ farms, farmsWithSensors: ['F1'] }).farmId, 'F1');
+  assert.equal(resolveSelection({ farms, farmsWithSensors: ['F1'], stored: { farmId: 'F0' } }).farmId, 'F0', 'pilihan user tetap dihormati');
+  assert.equal(resolveSelection({ farms, farmsWithSensors: [] }).farmId, 'F0');
+  const kumbungs = [{ id: 'K-kosong' }, { id: 'K-data' }];
+  const sensors = [{ id: 'S1', kumbungId: 'K-data', status: 'active' }];
+  assert.deepEqual(resolveSelection({ farms, kumbungs, sensors, farmsWithSensors: ['F1'] }),
+    { farmId: 'F1', kumbungId: 'K-data', sensorId: 'S1', legacy: false });
+});
+
 test('pilihan konteks disimpan per user dan tahan terhadap storage rusak', () => {
   const store = new Map();
   const storage = { getItem: key => store.get(key) ?? null, setItem: (key, value) => store.set(key, value) };

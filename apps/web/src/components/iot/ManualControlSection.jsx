@@ -5,10 +5,12 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/switch';
 import { useIot } from '@/contexts/IotContext';
+import { useFarmContext } from '@/contexts/FarmContext';
 import { MODE_LABEL, commandDisplay, describeTrigger, formatDuration, secondsUntilOff } from '@/lib/iot';
 
 function ManualRow({ actuator, gateway, command, now }) {
   const { sendCommand } = useIot();
+  const { readOnly } = useFarmContext();
   const [busy, setBusy] = useState(false);
   const display = commandDisplay(command, gateway.online);
   const waiting = busy || display?.kind === 'pending';
@@ -47,7 +49,7 @@ function ManualRow({ actuator, gateway, command, now }) {
       </div>
       <div className="flex items-center gap-2 shrink-0">
         {waiting && <Loader2 size={14} className="animate-spin text-muted-foreground" aria-label="Menunggu gateway" />}
-        <Switch checked={isOn} onCheckedChange={toggle} disabled={waiting || !gateway.online} aria-label={`Nyalakan ${actuator.name}`} />
+        <Switch checked={isOn} onCheckedChange={toggle} disabled={readOnly || waiting || !gateway.online} title={readOnly ? 'Mode admin: hanya lihat' : undefined} aria-label={`Nyalakan ${actuator.name}`} />
       </div>
     </li>
   );

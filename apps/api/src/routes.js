@@ -25,7 +25,13 @@ function createClaimLimiter({ max = 10, windowMs = 10 * 60 * 1000 } = {}) {
 
 export function createRouter({ iot, domain, activities, reports, admin, alerts, forecast, devices, chat, hub, authenticate, health, workerToken }) {
   const router = express.Router();
-  const auth = requireUser(authenticate, { onUser: domain.ensureUser });
+  // Request yang mengubah data ditandai `readOnly`: admin Tandurai yang bukan anggota farm ditolak
+  // (lihat access.requireFarm), anggota farm tidak terpengaruh.
+  const markWrite = (req, res, next) => {
+    req.user.readOnly = !['GET', 'HEAD', 'OPTIONS'].includes(req.method);
+    next();
+  };
+  const auth = [requireUser(authenticate, { onUser: domain.ensureUser }), markWrite];
   const limiter = createClaimLimiter();
   const json = fn => wrap(async (req, res) => res.json(await fn(req)));
 

@@ -39,6 +39,9 @@ const menuItems = [
   { path: '/settings', label: 'Settings', icon: Settings },
 ];
 
+// Halaman farm yang tidak ditampilkan saat admin melihat farm klien (hanya-lihat).
+const ADMIN_HIDDEN_FARM_PATHS = new Set(['/settings']);
+
 // Konsol admin Tandurai: pemantauan seluruh sistem (bukan fitur farm).
 const adminItems = [
   { path: '/admin', label: 'Ringkasan Sistem', icon: Gauge },
@@ -52,7 +55,11 @@ export default function Sidebar() {
   const navigate = useNavigate();
   const [isOpen, setIsOpen] = useState(false);
   const { isAdmin, adminConsole, exitFarmView, farm } = useFarmContext();
-  const items = adminConsole ? adminItems : menuItems;
+  // Admin di konsol: menu admin saja. Admin membuka farm klien: menu farm seperti owner (tanpa
+  // Settings), tanpa menu admin. Pengguna biasa: menu farm lengkap.
+  const items = adminConsole ? adminItems
+    : isAdmin ? menuItems.filter(item => !ADMIN_HIDDEN_FARM_PATHS.has(item.path))
+      : menuItems;
   const backToConsole = () => { exitFarmView(); setIsOpen(false); navigate('/admin'); };
 
   return (
@@ -109,7 +116,11 @@ export default function Sidebar() {
                 className="flex w-full items-center gap-3 rounded-lg bg-violet-500/10 px-4 py-3 text-left text-sm font-medium text-violet-700 hover:bg-violet-500/20 dark:text-violet-300">
                 <ArrowLeft size={18} />Kembali ke Konsol Admin
               </button>
-              <p className="px-4 text-xs text-muted-foreground">Melihat farm: <span className="font-medium text-foreground">{farm?.name || '—'}</span></p>
+              <p className="px-4 text-xs text-muted-foreground">
+                <span className="mr-1 inline-flex rounded-full bg-violet-600 px-2 py-0.5 text-[10px] font-semibold uppercase text-white">Mode admin</span>
+                hanya lihat
+              </p>
+              <p className="px-4 text-xs text-muted-foreground">Farm: <span className="font-medium text-foreground">{farm?.name || '—'}</span></p>
             </div>
           )}
           <ul className="space-y-1">
